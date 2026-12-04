@@ -33,6 +33,8 @@ struct MainView: View {
     static let snapshotFailureAlertTitle = "Structure Snapshot Failed"
     static let snapshotFailureAlertMessage = "Failed to request structure snapshot."
     static let snapshotOKButtonTitle = "OK"
+    static let languagePreferenceNavigationTitle = "Language Preference"
+    static let doneButtonTitle = "Done"
 
     static func snapshotSuccessAlertMessage(uuid: String) -> String {
       "Snapshot requested successfully.\nUUID: \(uuid)"
@@ -41,9 +43,11 @@ struct MainView: View {
 
   @StateObject private var accountViewModel: AccountViewModel
   @StateObject private var mainViewModel: MainViewModel
+  @StateObject private var languagePreferenceViewModel = LanguagePreferenceViewModel()
   @State private var snapshotUUID: String = ""
   @State private var isShowSnapshotSuccessAlert: Bool = false
   @State private var isShowSnapshotFailureAlert: Bool = false
+  @State private var isShowingLanguagePreference: Bool = false
 
   init() {
     let accountViewModel = AccountViewModel()
@@ -98,12 +102,29 @@ struct MainView: View {
           ToolbarItemGroup(placement: .navigationBarTrailing) {
             self.accountViewModel.toolbarAccessoryView(
               onCollectSnapshot: self.mainViewModel.selectedStructure != nil
-                ? self.handleCollectSnapshot : nil
+                ? self.handleCollectSnapshot : nil,
+              onShowLanguagePreference: {
+                self.isShowingLanguagePreference = true
+              }
             )
           }
         }
         .sheet(isPresented: self.$accountViewModel.isShowAboutView) {
           AboutView(accountViewModel: self.accountViewModel)
+        }
+        .sheet(isPresented: self.$isShowingLanguagePreference) {
+          NavigationStack {
+            LanguagePreferenceView(viewModel: self.languagePreferenceViewModel)
+              .navigationTitle(Constants.languagePreferenceNavigationTitle)
+              .navigationBarTitleDisplayMode(.inline)
+              .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                  Button(Constants.doneButtonTitle) {
+                    self.isShowingLanguagePreference = false
+                  }
+                }
+              }
+          }
         }
         .alert(
           Constants.snapshotSuccessAlertTitle,

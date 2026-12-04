@@ -30,6 +30,8 @@ class AccountViewModel: ObservableObject {
     static let aboutTitle = "About"
     static let ellipsisIcon = "ellipsis"
     static let sendStructureSnapshotTitle = "Send Structure Snapshot"
+    static let languagePreferenceTitle = "Language Preference"
+    static let languagePreferenceIcon = "globe"
   }
 
   /// The current Home client.
@@ -51,12 +53,25 @@ class AccountViewModel: ObservableObject {
 
   /// Creates the view to display in the toolbar accessory.
   ///
-  /// - Parameter onCollectSnapshot: Called when the user taps "Send Structure Snapshot". Pass
-  ///   `nil` to hide the menu item, for example when no structure is selected.
-  /// - Returns: A "Connect" button when signed out, otherwise the account actions menu.
+  /// - Parameters:
+  ///   - onCollectSnapshot: Called when the user taps "Send Structure Snapshot". Pass `nil` to
+  ///     hide the menu item, for example when no structure is selected.
+  ///   - onShowLanguagePreference: Called when the user taps "Language Preference".
+  /// - Returns: The signed-out toolbar actions when disconnected, otherwise the account menu.
   @ViewBuilder
-  func toolbarAccessoryView(onCollectSnapshot: (() -> Void)? = nil) -> some View {
+  func toolbarAccessoryView(
+    onCollectSnapshot: (() -> Void)? = nil,
+    onShowLanguagePreference: (() -> Void)? = nil
+  ) -> some View {
     if self.home == nil {
+      // Allow setting `Home.setLocale(_:)` before `Home.connect()` so OAuth and permission web
+      // flows render in the selected language.
+      if let onShowLanguagePreference {
+        Button(action: onShowLanguagePreference) {
+          Image(systemName: Constants.languagePreferenceIcon)
+        }
+        .accessibilityLabel(Constants.languagePreferenceTitle)
+      }
       Button(Constants.connectTitle, action: self.connect)
     } else {
       Menu {
@@ -70,6 +85,9 @@ class AccountViewModel: ObservableObject {
           self.isShowUserManagementView.toggle()
         }
         Button(Constants.updatePermissionsTitle, action: self.updatePermissions)
+        if let onShowLanguagePreference {
+          Button(Constants.languagePreferenceTitle, action: onShowLanguagePreference)
+        }
         Button(Constants.aboutTitle) {
           self.isShowAboutView.toggle()
         }

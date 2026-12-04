@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import Foundation
 import GoogleHomeSDK
 import GoogleHomeTypes
 
@@ -257,7 +258,31 @@ extension Google.CameraTimelineTrait.CameraHistoryItem {
   }
 
   var shortCaption: String? {
-    return self.captions.first { $0.captionType == .short }?.captionText
+    return self.caption(type: .short)
+  }
+
+  /// Resolves the timeline caption matching the active SDK locale (`Home.getLocale()`).
+  ///
+  /// - Parameter type: The caption length type to look up.
+  /// - Returns: The localized caption text, or the first non-empty caption if no locale matches.
+  private func caption(type: Google.CameraTimelineTrait.CaptionType) -> String? {
+    let allCaptions = self.captions.filter {
+      $0.captionType == type && !$0.captionText.isEmpty
+    }
+    guard !allCaptions.isEmpty else {
+      return nil
+    }
+
+    // Compare languages, not identifier strings: `Locale.identifier` is "en_US" while
+    // caption tags are BCP-47 ("en-US"), and "ja" should also match "ja-JP".
+    if let currentLanguage = Home.getLocale()?.language,
+      let match = allCaptions.first(where: {
+        Locale.Language(identifier: $0.captionLanguage).isEquivalent(to: currentLanguage)
+      })
+    {
+      return match.captionText
+    }
+    return allCaptions.first?.captionText
   }
 }
 

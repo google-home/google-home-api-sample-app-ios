@@ -75,6 +75,15 @@ public struct CameraLiveView: View {
     static let offButtonBackgroundOpacity: CGFloat = 0.85
     static let micFillIcon = "mic.fill"
     static let micSlashFillIcon = "mic.slash.fill"
+    static let quickResponseMenuIcon = "message.fill"
+    static let quickResponseDefaultIcon = "message"
+    static let quickResponseMenuLabel = "Quick responses"
+    // `Google.PresetMessageTrait` exposes phrase IDs only, so the app supplies text and icons.
+    static let quickResponses: [String: (label: String, icon: String)] = [
+      "noOneAvailable": ("No one is available", "person.slash"),
+      "leavePackage": ("You can just leave it", "shippingbox"),
+      "comingNow": ("We'll be right there", "figure.walk"),
+    ]
     static let turnOffButtonLabel = "Turn Camera OFF"
     static let turnOnButtonLabel = "Turn Camera ON"
   }
@@ -235,6 +244,12 @@ public struct CameraLiveView: View {
   private var controlButtonsView: some View {
     if let viewModel = self.viewModel {
       HStack(spacing: .lg) {
+        // Quick responses play on the doorbell speaker right away, so show only when live.
+        if viewModel.playerState == .live && viewModel.uiState == .live
+          && viewModel.isPresetMessageAvailable && !viewModel.availablePhrases.isEmpty
+        {
+          quickResponsesMenu(viewModel: viewModel)
+        }
         if viewModel.uiState == .live {
           Button(action: {
             viewModel.toggleTwoWayTalk(isOn: !viewModel.isTwoWayTalkOn)
@@ -271,6 +286,32 @@ public struct CameraLiveView: View {
       }
       .frame(height: Constraints.controlBarHeight)
     }
+  }
+
+  /// Renders a menu of preset quick response phrases supported by the doorbell.
+  ///
+  /// - Parameter viewModel: The live view model providing available phrases and playback actions.
+  /// - Returns: A menu view displaying the selectable quick response phrases.
+  @ViewBuilder
+  private func quickResponsesMenu(viewModel: CameraLiveViewModel) -> some View {
+    Menu {
+      ForEach(viewModel.availablePhrases, id: \.self) { phrase in
+        let response = Constraints.quickResponses[phrase]
+        Button(
+          response?.label ?? phrase,
+          systemImage: response?.icon ?? Constraints.quickResponseDefaultIcon
+        ) {
+          viewModel.playPresetMessage(phraseType: phrase)
+        }
+      }
+    } label: {
+      Image(systemName: Constraints.quickResponseMenuIcon)
+        .font(.title3)
+        .padding(Constraints.micButtonPadding)
+        .background(Circle().fill(Color.gray.opacity(Constraints.micButtonBackgroundOpacity)))
+        .foregroundColor(.primary)
+    }
+    .accessibilityLabel(Constraints.quickResponseMenuLabel)
   }
 }
 

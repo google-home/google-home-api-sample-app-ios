@@ -31,6 +31,11 @@ final class StructureViewModel: ObservableObject {
     static let multifacetModeEnabledKey = "isMultifacetModeEnabled"
   }
 
+  private struct CachedDeviceControl {
+    let typeIdentifier: String?
+    let control: DeviceControl
+  }
+
   public let home: Home
   public let structureID: String
   private var commissioningManager = CommissioningManager()
@@ -59,7 +64,7 @@ final class StructureViewModel: ObservableObject {
       UserDefaults.standard.set(isMultifacetModeEnabled, forKey: Constants.multifacetModeEnabledKey)
     }
   }
-  private var deviceControlCache: [String: DeviceControl] = [:]
+  private var deviceControlCache: [String: CachedDeviceControl] = [:]
 
   var isConfirmingRoomDeletion: Bool {
     get { return roomIDToBeDeleted != nil }
@@ -117,13 +122,21 @@ final class StructureViewModel: ObservableObject {
         var hasUnassignedDevices = false
         for device in devices where device.structureID == self.structureID {
           do {
+            let typeIdentifier = DeviceControlFactory.primaryDeviceTypeIdentifier(for: device)
             let control: DeviceControl
-            if let cachedControl = self.deviceControlCache[device.id],
-               cachedControl.device.name == device.name {
-              control = cachedControl
+            // Rebuild the cached control when the resolved device type changes, such as when cloud
+            // camera or doorbell types merge in after initial Matter commissioning.
+            if let cached = self.deviceControlCache[device.id],
+              cached.typeIdentifier == typeIdentifier,
+              cached.control.device.name == device.name
+            {
+              control = cached.control
             } else {
               control = try DeviceControlFactory.make(device: device)
-              self.deviceControlCache[device.id] = control
+              self.deviceControlCache[device.id] = CachedDeviceControl(
+                typeIdentifier: typeIdentifier,
+                control: control
+              )
             }
             // Check if device belongs to a known room
             if let roomID = device.roomID, let entry = entriesByRoom[roomID] {
