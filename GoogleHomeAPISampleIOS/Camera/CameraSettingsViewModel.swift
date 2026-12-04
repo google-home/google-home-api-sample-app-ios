@@ -14,6 +14,7 @@
 
 import Combine
 import Dispatch
+import Foundation
 import GoogleHomeSDK
 import GoogleHomeTypes
 import OSLog
@@ -34,6 +35,8 @@ private enum BatteryUsageLabel: String {
 
 private enum Constants {
   static let avTraitNotAvailableError = "AV stream analysis trait not available"
+  static let deviceNotFoundError = "Device not found."
+  static let structureNotFoundError = "Unable to get structure for device."
 }
 
 /// A ViewModel handling the camera device settings.
@@ -170,6 +173,15 @@ class CameraSettingsViewModel<T: DeviceType> {
       return "Unknown"
     }
   }
+
+  /// Formats a BCP-47 locale identifier into a localized display string.
+  ///
+  /// - Parameter setting: The BCP-47 locale identifier to format.
+  /// - Returns: The language name in the current app locale, or `setting` if it is unknown.
+  func localeDisplayName(setting: String) -> String {
+    return Locale.current.localizedString(forIdentifier: setting) ?? setting
+  }
+
   /// The Home structure instance.
   public let home: Home
   /// The unique device identifier.
@@ -253,6 +265,13 @@ class CameraSettingsViewModel<T: DeviceType> {
   public private(set) var externalChimeController:
     CameraSetting<Google.ChimeTrait.ExternalChimeType> =
       CameraSetting<Google.ChimeTrait.ExternalChimeType>(defaultValue: .none)
+  // The supported spoken quick response locales read from the doorbell's
+  // `Matter.LocalizationConfigurationTrait.attributes.supportedLocales`.
+  private(set) var spokenQuickResponseLanguageSettings: [String] = []
+  // Setting controller for the doorbell spoken quick response language
+  // (`Matter.LocalizationConfigurationTrait.attributes.activeLocale`).
+  private(set) var spokenQuickResponseLanguageController: CameraSetting<String> =
+    CameraSetting<String>(defaultValue: "")
 
   /// Accepted values for the wake up sensitivity setting.
   public let wakeUpSensitivitySettings: [UInt8] = [1, 5, 10]
@@ -327,6 +346,11 @@ class CameraSettingsViewModel<T: DeviceType> {
   private var doorbellChimeTrait: Google.ChimeTrait? {
     didSet {
       self.updateSettingsFromDoorbellChimeTrait()
+    }
+  }
+  private var localizationConfigurationTrait: Matter.LocalizationConfigurationTrait? {
+    didSet {
+      self.updateSettingsFromLocalizationConfigurationTrait()
     }
   }
   private var pushAvStreamTransportTrait: Google.PushAvStreamTransportTrait? {
@@ -414,6 +438,8 @@ class CameraSettingsViewModel<T: DeviceType> {
         guard let self = self else { return }
         self.streamManagementTrait = deviceType.traits[Google.CameraAvStreamManagementTrait.self]
         self.doorbellChimeTrait = deviceType.traits[Google.ChimeTrait.self]
+        self.localizationConfigurationTrait =
+          deviceType.traits[Matter.LocalizationConfigurationTrait.self]
         self.pushAvStreamTransportTrait = deviceType.traits[Google.PushAvStreamTransportTrait.self]
         self.extendedGeneralDiagnosticsTrait = deviceType.traits[Google.ExtendedGeneralDiagnosticsTrait.self]
         self.powerSourceTrait = deviceType.traits[Matter.PowerSourceTrait.self]
@@ -503,6 +529,8 @@ class CameraSettingsViewModel<T: DeviceType> {
       { [weak self] value in await self?.setMaxEventLength(to: value) }
     self.externalChimeController.onUpdate =
       { [weak self] value in await self?.setExternalChime(to: value) }
+    self.spokenQuickResponseLanguageController.onUpdate =
+      { [weak self] value in await self?.setSpokenQuickResponseLanguage(to: value) }
     self.autoBatterySaverEnabledController.onUpdate =
       { [weak self] value in await self?.setEnergyPreference(to: value) }
     self.batteryUsageController.onUpdate =
@@ -575,6 +603,49 @@ class CameraSettingsViewModel<T: DeviceType> {
       value: doorbellChimeTrait.attributes.externalChime
     )
 
+  }
+
+  /// Synchronizes the doorbell's supported and active spoken quick response locales from
+  /// `Matter.LocalizationConfigurationTrait`.
+  private func updateSettingsFromLocalizationConfigurationTrait() {
+    guard let attributes = self.localizationConfigurationTrait?.attributes,
+      let supportedLocales = attributes.supportedLocales, !supportedLocales.isEmpty,
+      let activeLocale = attributes.activeLocale, !activeLocale.isEmpty
+    else {
+      // `activeLocale` is optional; without it the Picker has no valid selection, so hide it.
+      self.spokenQuickResponseLanguageSettings = []
+      return
+    }
+
+    // Match by language ("en_US" matches "en-US") and keep an unknown active tag so the
+    // Picker retains a valid selection and still lets the user switch to a supported locale.
+    let activeLanguage = Locale.Language(identifier: activeLocale)
+    let selectedLocale =
+      supportedLocales.first { Locale.Language(identifier: $0).isEquivalent(to: activeLanguage) }
+      ?? activeLocale
+    self.spokenQuickResponseLanguageSettings =
+      supportedLocales.contains(selectedLocale)
+      ? supportedLocales
+      : supportedLocales + [selectedLocale]
+    self.spokenQuickResponseLanguageController.updateValue(value: selectedLocale)
+  }
+
+  /// Updates the doorbell's spoken quick response locale on the device.
+  ///
+  /// - Parameter value: The BCP-47 locale identifier to set as `activeLocale`.
+  private func setSpokenQuickResponseLanguage(to value: String) async {
+    guard let localizationConfigurationTrait else {
+      Logger().error("Localization configuration trait not available")
+      return
+    }
+
+    do {
+      _ = try await localizationConfigurationTrait.update {
+        $0.setActiveLocale(value)
+      }
+    } catch {
+      Logger().error("Failed to set spoken quick response language: \(error)")
+    }
   }
 
   private func updateSettingsFromPushAvStreamTransportTrait() async {
@@ -1026,21 +1097,38 @@ class CameraSettingsViewModel<T: DeviceType> {
     )
   }
 
+  // Resolves the cached device, or fetches it from home if settings setup has not cached it yet.
+  private func resolveDevice() async throws -> HomeDevice {
+    if let cachedDevice = self.device {
+      return cachedDevice
+    }
+    let devices = try await self.home.devices().list()
+    guard let fetchedDevice = devices.first(where: { $0.id == self.deviceID }) else {
+      throw HomeError.notFound(Constants.deviceNotFoundError)
+    }
+    return fetchedDevice
+  }
+
+  /// Deletes all recorded event history for the current camera or doorbell device.
+  ///
+  /// - Throws: An error if the device or its structure cannot be found, or if deletion fails.
+  func deleteDeviceHistory() async throws {
+    let device = try await self.resolveDevice()
+    // History deletion is exposed on Structure.history rather than HomeDevice.
+    let structures = try await self.home.structures().list()
+    guard let structure = structures.first(where: { $0.id == device.structureID }) else {
+      throw HomeError.failedPrecondition(Constants.structureNotFoundError)
+    }
+    try await structure.history.deleteAll(from: device)
+  }
+
   /// Decommissions the camera or doorbell device from the fabric and structure.
   ///
   /// - Returns: The IDs of every decommissioned device. This can include more than this
   ///   device, for example other logical devices of the same physical device.
   /// - Throws: An error if the device cannot be found or if decommissioning fails.
   func decommissionDevice() async throws -> Set<String> {
-    let targetDevice: HomeDevice?
-    if let cachedDevice = self.device {
-      targetDevice = cachedDevice
-    } else {
-      targetDevice = try await self.home.devices().list().first { $0.id == self.deviceID }
-    }
-    guard let device = targetDevice else {
-      throw HomeError.notFound("Device not found.")
-    }
+    let device = try await self.resolveDevice()
     return try await device.decommission()
   }
 }

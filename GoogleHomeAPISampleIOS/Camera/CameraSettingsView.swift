@@ -20,6 +20,10 @@ import SwiftUI
 /// A view for the camera device settings, which is also shown in the OOBE process.
 public struct CameraSettingsView<T: DeviceType>: View {
 
+  private enum DoorbellConstants {
+    static var spokenQuickResponseLanguageTitle: String { "Spoken Quick Response Language" }
+  }
+
   /// The flow that initiated the camera settings view.
   ///
   /// This is used to determine which settings to show.
@@ -31,8 +35,36 @@ public struct CameraSettingsView<T: DeviceType>: View {
     case oobe
   }
 
+  // Result state for presenting success or error feedback after deleting device history.
+  private enum HistoryDeletionResult {
+    case success
+    // History deletion failed with the provided error message.
+    case failure(message: String)
+
+    var title: String {
+      switch self {
+      case .success:
+        return DeleteHistoryConstants.successTitle
+      case .failure:
+        return DeleteHistoryConstants.failureTitle
+      }
+    }
+
+    var message: String {
+      switch self {
+      case .success:
+        return DeleteHistoryConstants.successMessage
+      case .failure(let message):
+        return message
+      }
+    }
+  }
+
   @Environment(\.dismiss) private var dismiss
   @State private var viewModel: CameraSettingsViewModel<T>
+  @State private var showDeleteHistoryAlert = false
+  @State private var isDeletingHistory = false
+  @State private var historyDeletionResult: HistoryDeletionResult?
   @State private var showDecommissionAlert = false
   @State private var isDecommissioning = false
   @State private var decommissionErrorMessage: String?
@@ -97,6 +129,7 @@ public struct CameraSettingsView<T: DeviceType>: View {
           diagnosticsSettingsSection
         }
         if self.initiatingFlow == .settings {
+          self.deleteHistorySection
           Section {
             Button(role: .destructive) {
               self.showDecommissionAlert = true
@@ -109,7 +142,7 @@ public struct CameraSettingsView<T: DeviceType>: View {
                   }
                 }
             }
-            .disabled(self.isDecommissioning)
+            .disabled(self.isDeletingHistory || self.isDecommissioning)
           }
         }
       }
@@ -154,6 +187,32 @@ public struct CameraSettingsView<T: DeviceType>: View {
           Text(decommissionErrorMessage)
         }
       }
+      .alert(
+        DeleteHistoryConstants.confirmTitle,
+        isPresented: self.$showDeleteHistoryAlert
+      ) {
+        Button(DeleteHistoryConstants.confirmActionTitle, role: .destructive) {
+          Task {
+            await self.deleteHistory()
+          }
+        }
+        Button(DeleteHistoryConstants.cancelTitle, role: .cancel) {}
+      } message: {
+        Text(DeleteHistoryConstants.confirmMessage)
+      }
+      .alert(
+        self.historyDeletionResult?.title ?? "",
+        isPresented: Binding(
+          get: { self.historyDeletionResult != nil },
+          set: { if !$0 { self.historyDeletionResult = nil } }
+        )
+      ) {
+        Button(DeleteHistoryConstants.okTitle, role: .cancel) {}
+      } message: {
+        if let result = self.historyDeletionResult {
+          Text(result.message)
+        }
+      }
     )
   }
 
@@ -168,7 +227,54 @@ public struct CameraSettingsView<T: DeviceType>: View {
     static var okTitle: String { "OK" }
   }
 
+  private enum DeleteHistoryConstants {
+    static var actionTitle: String { "Delete Device History" }
+    static var confirmTitle: String { "Delete history?" }
+    static var confirmMessage: String {
+      "This will permanently delete all event history for this device."
+    }
+    static var confirmActionTitle: String { "Delete" }
+    static var cancelTitle: String { "Cancel" }
+    static var successTitle: String { "History Deleted" }
+    static var successMessage: String { "Successfully deleted device history." }
+    static var failureTitle: String { "Failed to Delete History" }
+    static var okTitle: String { "OK" }
+  }
+
+  @MainActor
+  private func deleteHistory() async {
+    self.isDeletingHistory = true
+    defer { self.isDeletingHistory = false }
+    do {
+      try await self.viewModel.deleteDeviceHistory()
+      Logger().info("Deleted device history")
+      self.historyDeletionResult = .success
+    } catch {
+      Logger().error(
+        "Failed to delete device history: \(error.localizedDescription, privacy: .public)"
+      )
+      self.historyDeletionResult = .failure(message: error.localizedDescription)
+    }
+  }
+
   // MARK: - Section Views
+
+  private var deleteHistorySection: some View {
+    Section {
+      Button(role: .destructive) {
+        self.showDeleteHistoryAlert = true
+      } label: {
+        Text(DeleteHistoryConstants.actionTitle)
+          .frame(maxWidth: .infinity)
+          .overlay(alignment: .trailing) {
+            if self.isDeletingHistory {
+              ProgressView()
+            }
+          }
+      }
+      .disabled(self.isDeletingHistory || self.isDecommissioning)
+    }
+  }
 
   private var microphoneSettingsSection: some View {
     Section {
@@ -362,6 +468,20 @@ public struct CameraSettingsView<T: DeviceType>: View {
         }
       }
       .disabled(!viewModel.externalChimeController.isEnabled)
+      if !viewModel.spokenQuickResponseLanguageSettings.isEmpty {
+        Picker(selection: viewModel.spokenQuickResponseLanguageController.binding) {
+          ForEach(viewModel.spokenQuickResponseLanguageSettings, id: \.self) { locale in
+            Text(viewModel.localeDisplayName(setting: locale)).tag(locale)
+          }
+        } label: {
+          HStack {
+            Text(DoorbellConstants.spokenQuickResponseLanguageTitle)
+            if viewModel.spokenQuickResponseLanguageController.isLoading {
+              ProgressView()
+            }
+          }
+        }.disabled(!viewModel.spokenQuickResponseLanguageController.isEnabled)
+      }
     } header: {
       Text("Doorbell Settings")
     }

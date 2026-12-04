@@ -24,6 +24,7 @@ class MainViewModel: ObservableObject {
   @Published var home: Home? {
     didSet {
       self.candidatesViewModel = nil
+      self.cachedStructureViewModel = nil
     }
   }
 
@@ -47,6 +48,8 @@ class MainViewModel: ObservableObject {
   private var cancellables: Set<AnyCancellable> = []
   private var structuresCancellable: AnyCancellable?
   private var candidatesViewModel: CandidatesViewModel?
+  // The view model of the selected structure, kept so that `MainView` reuses it on every update.
+  private var cachedStructureViewModel: StructureViewModel?
   private var areaPresenceStateCancellable: AnyCancellable?
   private var presenceConsentTask: Task<Void, Never>?
   // The most recent value pushed by the trait subscription, before consent gating is applied.
@@ -183,10 +186,21 @@ class MainViewModel: ObservableObject {
 
   @MainActor
   func structureViewModel(structureID: String?) -> StructureViewModel? {
-    guard let structureID else { return nil }
-
-    guard let home else { return nil }
+    guard let structureID, let home else {
+      self.cachedStructureViewModel = nil
+      return nil
+    }
+    // A new view model starts with an empty device list, which removes the navigation link of the
+    // screen pushed from that list and pops it. Reuse the view model while the session and
+    // structure are the same so updates to the structures or presence state keep that screen open.
+    if let cachedStructureViewModel = self.cachedStructureViewModel,
+      cachedStructureViewModel.home === home,
+      cachedStructureViewModel.structureID == structureID
+    {
+      return cachedStructureViewModel
+    }
     let newViewModel = StructureViewModel(home: home, structureID: structureID)
+    self.cachedStructureViewModel = newViewModel
     return newViewModel
   }
 

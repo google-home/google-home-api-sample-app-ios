@@ -375,7 +375,9 @@ public struct HistoryItemView: View {
         if let captionTitle = self.historyItem.captionTitle {
           Text(captionTitle).font(.subheadline)
         }
-        Text(self.historyItem.deviceName).font(.caption).foregroundColor(.gray)
+        if let deviceName = self.historyItem.deviceName {
+          Text(deviceName).font(.caption).foregroundColor(.gray)
+        }
         Text(self.historyItem.timestampString).font(.caption).foregroundColor(.gray)
       }
       Spacer()

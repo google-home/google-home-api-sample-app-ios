@@ -23,6 +23,14 @@ import Observation
 @MainActor
 public class HistoryViewModel {
 
+  private enum Constants {
+    static let cameraHistoryDeletedTitle = "Camera history deleted"
+    static let presenceHistoryDeletedTitle = "Presence history deleted"
+    static let deletionIconName = "trash"
+    static let cameraHistoryDeletionIdentifier = "CameraHistoryDeletion"
+    static let presenceHistoryDeletionIdentifier = "PresenceHistoryDeletion"
+  }
+
   /// A list of Trait Type Identifiers that should be ignored (filtered out) from the history log.
   /// 3P partners can easily append custom/noisy Type Identifiers here.
   public static var ignoredTypeIdentifiers: Set<String> = [
@@ -169,6 +177,22 @@ public class HistoryViewModel {
     self.historyItemVisitor.register(
       Google.CameraHistoryTrait.HistoryItemEvent.self,
       handler: self.handleCameraEvent
+    )
+    self.historyItemVisitor.register(
+      Google.CameraHistoryTrait.CameraHistoryDeletionEvent.self,
+      handler: { [weak self] event, historyItem in
+        MainActor.assumeIsolated {
+          self?.handleCameraHistoryDeletionEvent(event, historyItem: historyItem)
+        }
+      }
+    )
+    self.historyItemVisitor.register(
+      Google.HomeHistoryTrait.PresenceHistoryDeletionEvent.self,
+      handler: { [weak self] event, historyItem in
+        MainActor.assumeIsolated {
+          self?.handlePresenceHistoryDeletionEvent(event, historyItem: historyItem)
+        }
+      }
     )
     // Register Matter Door Lock events for SDK resolution.
     self.historyItemVisitor.register(
@@ -737,6 +761,45 @@ public class HistoryViewModel {
     )
   }
 
+  private func handleCameraHistoryDeletionEvent(
+    _ event: Google.CameraHistoryTrait.CameraHistoryDeletionEvent,
+    historyItem: HistoryItem
+  ) -> HistoryItemViewModel {
+    return HistoryItemViewModel(
+      id: historyItem.id,
+      eventTitle: Constants.cameraHistoryDeletedTitle,
+      captionTitle: nil,
+      deviceName: self.resolveDeviceName(for: historyItem.source),
+      timestampString: HistoryViewModel.dateFormatter.string(from: historyItem.timestamp),
+      thumbnailURL: "",
+      previewClipURL: nil,
+      historicalPlaybackURL: nil,
+      timestamp: historyItem.timestamp,
+      iconName: Constants.deletionIconName,
+      eventTypeIdentifier: Constants.cameraHistoryDeletionIdentifier
+    )
+  }
+
+  private func handlePresenceHistoryDeletionEvent(
+    _ event: Google.HomeHistoryTrait.PresenceHistoryDeletionEvent,
+    historyItem: HistoryItem
+  ) -> HistoryItemViewModel {
+    // Structure-level event has no device source; omit deviceName instead of "Unknown device".
+    return HistoryItemViewModel(
+      id: historyItem.id,
+      eventTitle: Constants.presenceHistoryDeletedTitle,
+      captionTitle: nil,
+      deviceName: nil,
+      timestampString: HistoryViewModel.dateFormatter.string(from: historyItem.timestamp),
+      thumbnailURL: "",
+      previewClipURL: nil,
+      historicalPlaybackURL: nil,
+      timestamp: historyItem.timestamp,
+      iconName: Constants.deletionIconName,
+      eventTypeIdentifier: Constants.presenceHistoryDeletionIdentifier
+    )
+  }
+
   /// Ignored to avoid cluttering the history events pool with high-frequency battery status updates.
   private func handlePowerSourceStateChange(
     _ stateChange: StateChangeEvent<Matter.PowerSourceTrait>,
@@ -756,11 +819,37 @@ public class HistoryViewModel {
 
 extension Google.CameraHistoryTrait.HistoryItemEvent.Payload {
   var shortCaption: String? {
-    return self.captions?.first { $0.captionType == .short }?.captionText
+    return self.caption(type: .short)
   }
 
   var longCaption: String? {
-    return self.captions?.first { $0.captionType == .long }?.captionText
+    return self.caption(type: .long)
+  }
+
+  /// Resolves the event caption matching the active SDK locale (`Home.getLocale()`).
+  ///
+  /// - Parameter type: The caption length type (`.short` or `.long`) to look up.
+  /// - Returns: The localized caption text, or the first non-empty caption if no locale matches.
+  private func caption(type: Google.CameraHistoryTrait.CaptionType) -> String? {
+    guard
+      let allCaptions = self.captions?.filter({
+        $0.captionType == type && !$0.captionText.isEmpty
+      }),
+      !allCaptions.isEmpty
+    else {
+      return nil
+    }
+
+    // Compare languages, not identifier strings: `Locale.identifier` is "en_US" while
+    // caption tags are BCP-47 ("en-US"), and "ja" should also match "ja-JP".
+    if let currentLanguage = Home.getLocale()?.language,
+      let match = allCaptions.first(where: {
+        Locale.Language(identifier: $0.captionLanguage).isEquivalent(to: currentLanguage)
+      })
+    {
+      return match.captionText
+    }
+    return allCaptions.first?.captionText
   }
 }
 
@@ -813,7 +902,8 @@ public struct HistoryItemViewModel: Sendable, Identifiable {
   public let id: String
   public let eventTitle: String
   public let captionTitle: String?
-  public let deviceName: String
+  /// The display name of the source device, or `nil` for structure-level events.
+  public let deviceName: String?
   public let timestampString: String
   public let thumbnailURL: String
   public let previewClipURL: URL?

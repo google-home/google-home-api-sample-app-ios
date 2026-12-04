@@ -83,12 +83,15 @@
 		B12A7E362EF533AA004BCB62 /* CodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12A7E352EF533A7004BCB62 /* CodeScannerView.swift */; };
 		B12AF3822EDD6FB0001CD481 /* GoogleHomeSDK in Frameworks */ = {isa = PBXBuildFile; productRef = B12AF3812EDD6FB0001CD481 /* GoogleHomeSDK */; };
 		B12AF3842EDD6FB0001CD481 /* GoogleHomeTypes in Frameworks */ = {isa = PBXBuildFile; productRef = B12AF3832EDD6FB0001CD481 /* GoogleHomeTypes */; };
+		B12AF3872EDD6FBD001CD481 /* GoogleHomeSDK in Frameworks */ = {isa = PBXBuildFile; productRef = B12AF3862EDD6FBD001CD481 /* GoogleHomeSDK */; };
 		B167EACB2E8F789E00EC8A9F /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = B167EACA2E8F789E00EC8A9F /* WebRTC */; };
 		B1941D7E2F86286E001A3B6A /* HistoricalPlaybackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1941D7D2F86286E001A3B6A /* HistoricalPlaybackView.swift */; };
 		B1B3A75A2E7BA92600C146F4 /* DoorbellControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B3A7592E7BA92600C146F4 /* DoorbellControl.swift */; };
 		B1B628EC2EE0187C002DDAA0 /* CameraSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B628EB2EE01879002DDAA0 /* CameraSettings.swift */; };
 		B1B628EE2EE0187E002DDAA0 /* CameraSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B628ED2EE0187E002DDAA0 /* CameraSettingsView.swift */; };
 		B1B628F02EE01884002DDAA0 /* CameraSettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B628EF2EE01884002DDAA0 /* CameraSettingsViewModel.swift */; };
+		B1C011112FF0000100111101 /* LanguagePreferenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C011102FF0000100111101 /* LanguagePreferenceView.swift */; };
+		B1C011132FF0000100111101 /* LanguagePreferenceViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C011122FF0000100111101 /* LanguagePreferenceViewModel.swift */; };
 		B1EBB3702F34F1960086C6F4 /* WebPImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EBB36F2F34F1960086C6F4 /* WebPImageView.swift */; };
 		B1EBB3712F34F1960086C6F4 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EBB36D2F34F1960086C6F4 /* HistoryView.swift */; };
 		B1EBB3722F34F1960086C6F4 /* HistoryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EBB36E2F34F1960086C6F4 /* HistoryViewModel.swift */; };
@@ -252,6 +255,8 @@
 		B1B628EB2EE01879002DDAA0 /* CameraSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSettings.swift; sourceTree = "<group>"; };
 		B1B628ED2EE0187E002DDAA0 /* CameraSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSettingsView.swift; sourceTree = "<group>"; };
 		B1B628EF2EE01884002DDAA0 /* CameraSettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSettingsViewModel.swift; sourceTree = "<group>"; };
+		B1C011102FF0000100111101 /* LanguagePreferenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguagePreferenceView.swift; sourceTree = "<group>"; };
+		B1C011122FF0000100111101 /* LanguagePreferenceViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguagePreferenceViewModel.swift; sourceTree = "<group>"; };
 		B1EBB36D2F34F1960086C6F4 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		B1EBB36E2F34F1960086C6F4 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
 		B1EBB36F2F34F1960086C6F4 /* WebPImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPImageView.swift; sourceTree = "<group>"; };
@@ -317,6 +322,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B12AF3872EDD6FBD001CD481 /* GoogleHomeSDK in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -578,6 +584,7 @@
 				9C9E5ACC2E16535F0049884A /* DeviceDetailView.swift */,
 				9C9E5ACA2E1523B40049884A /* DeviceRow.swift */,
 				E6E3CB592CC07E7200E99423 /* DeviceTileView.swift */,
+				B1C011102FF0000100111101 /* LanguagePreferenceView.swift */,
 				E6E3CB5B2CC07E7200E99423 /* MainView.swift */,
 				E6E3CB5C2CC07E7200E99423 /* RangeView.swift */,
 				9C54B8E62E1F55BB008DE522 /* RenameView.swift */,
@@ -631,6 +638,7 @@
 				9DBD774B2D2B87DE00924F71 /* Automation */,
 				E6E3CB682CC07E7200E99423 /* Device */,
 				9C8553B92E24AF7C00529E4C /* DeviceDetailViewModel.swift */,
+				B1C011122FF0000100111101 /* LanguagePreferenceViewModel.swift */,
 				E6E3CB692CC07E7200E99423 /* MainViewModel.swift */,
 				B1F000162F000001 /* Ota */,
 				9C54B8E42E1F55B5008DE522 /* RenameViewModel.swift */,
@@ -678,6 +686,9 @@
 			dependencies = (
 			);
 			name = MatterAddDeviceExtension;
+			packageProductDependencies = (
+				B12AF3862EDD6FBD001CD481 /* GoogleHomeSDK */,
+			);
 			productName = MatterAddDeviceExtension;
 			productReference = E666F7472CCC4627005A4A6F /* MatterAddDeviceExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -841,6 +852,8 @@
 				D1CCF15AAB67FD65462140A5 /* HomeBriefsView.swift in Sources */,
 				184DF50F3E2AADE61D02A099 /* HomeBriefsViewModel.swift in Sources */,
 				E65ECB052CE7F4DA004300B9 /* HomeSampleError.swift in Sources */,
+				B1C011112FF0000100111101 /* LanguagePreferenceView.swift in Sources */,
+				B1C011132FF0000100111101 /* LanguagePreferenceViewModel.swift in Sources */,
 				E6E3CB812CC07E7200E99423 /* LightControl.swift in Sources */,
 				E6E3CB792CC07E7200E99423 /* MainView.swift in Sources */,
 				E6E3CB852CC07E7200E99423 /* MainViewModel.swift in Sources */,
@@ -1001,7 +1014,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.11.1;
+				MARKETING_VERSION = 1.12.0;
 				OTHER_LDFLAGS = (
 					"-lc++",
 					"-ObjC",
@@ -1033,7 +1046,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.11.1;
+				MARKETING_VERSION = 1.12.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "HOME-API-TODO-ADD-EXTENSION-BUNDLE-ID";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1099,6 +1112,10 @@
 		B12AF3832EDD6FB0001CD481 /* GoogleHomeTypes */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GoogleHomeTypes;
+		};
+		B12AF3862EDD6FBD001CD481 /* GoogleHomeSDK */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GoogleHomeSDK;
 		};
 		B167EACA2E8F789E00EC8A9F /* WebRTC */ = {
 			isa = XCSwiftPackageProductDependency;

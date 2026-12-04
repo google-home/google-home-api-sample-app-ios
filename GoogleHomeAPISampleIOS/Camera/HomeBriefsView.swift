@@ -61,7 +61,7 @@ public struct HomeBriefsView: View {
   @ViewBuilder
   private func briefItemView(brief: HomeBrief) -> some View {
     VStack(alignment: .leading, spacing: Constraints.stackSpacing) {
-      Text(brief.body)
+      Text(brief.localizedBody(for: Home.getLocale()))
         .font(.body)
 
       Text(brief.generatedDate, style: .date)

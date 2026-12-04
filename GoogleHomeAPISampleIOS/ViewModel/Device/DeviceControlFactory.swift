@@ -64,15 +64,23 @@ struct DeviceControlFactory {
     RootNodeDeviceType.identifier: RootNodeControl.init,
   ]
 
+  /// Returns the highest-priority supported `DeviceType` identifier for a device.
+  ///
+  /// - Parameter device: The device to inspect.
+  /// - Returns: The matching device type identifier, or `nil` if none matches.
+  static func primaryDeviceTypeIdentifier(for device: HomeDevice) -> String? {
+    self.supportedDeviceTypes.first { device.types.contains($0) }?.identifier
+  }
+
   /// Factory method that builds a `DeviceControl` based on the supported `DeviceType` of a
   /// `HomeDevice`. If the device doesn't support any known `DeviceType` return a
   /// `GenericDeviceControl`.
   static func make(device: HomeDevice) throws -> DeviceControl {
-    guard let type = self.supportedDeviceTypes.first(where: { device.types.contains($0) }) else {
+    guard let typeIdentifier = self.primaryDeviceTypeIdentifier(for: device) else {
       return try GenericDeviceControl(device: device)
     }
-    guard let builder = self.deviceControlBuilders[type.identifier] else {
-      assertionFailure("No builder found for device type: \(type.identifier)")
+    guard let builder = self.deviceControlBuilders[typeIdentifier] else {
+      assertionFailure("No builder found for device type: \(typeIdentifier)")
       return try GenericDeviceControl(device: device)
     }
     return try builder(device)

@@ -62,6 +62,16 @@ class CameraLiveViewModel: CameraTimelineDelegate {
   private var liveViewTrait: Google.WebRtcLiveViewTrait?
   private var pushAvStreamTransportTrait: Google.PushAvStreamTransportTrait?
   private var cameraTimelineTrait: Google.CameraTimelineTrait?
+  private var presetMessageTrait: Google.PresetMessageTrait?
+
+  // Whether the doorbell supports preset quick response messages via `Google.PresetMessageTrait`.
+  var isPresetMessageAvailable: Bool {
+    return self.presetMessageTrait != nil
+  }
+
+  var availablePhrases: [String] {
+    return self.presetMessageTrait?.attributes.availablePhraseTypes?.map(\.phraseType) ?? []
+  }
 
   // MARK: - CameraTimelineDelegate Properties
   public private(set) var timelinePeriods: CameraTimelinePeriodList = CameraTimelinePeriodList()
@@ -140,6 +150,17 @@ class CameraLiveViewModel: CameraTimelineDelegate {
             self.pushAvStreamTransportTrait = pushAvStreamTransportTrait
 
             self.cameraTimelineTrait = deviceType.traits[Google.CameraTimelineTrait.self]
+            // Fall back to the doorbell device type when the primary camera type does not carry
+            // PresetMessageTrait.
+            if let presetMessageTrait = deviceType.traits[Google.PresetMessageTrait.self] {
+              self.presetMessageTrait = presetMessageTrait
+            } else if device.types.contains(GoogleDoorbellDeviceType.self),
+              let doorbellType = await device.types.get(GoogleDoorbellDeviceType.self)
+            {
+              self.presetMessageTrait = doorbellType.traits[Google.PresetMessageTrait.self]
+            } else {
+              self.presetMessageTrait = nil
+            }
 
             if self.cameraTimelineTrait != nil, self.cameraTimelineFetcher == nil {
               self.cameraTimelineFetcher = CameraTimelineFetcher(
@@ -227,6 +248,21 @@ class CameraLiveViewModel: CameraTimelineDelegate {
     Task { @MainActor in
       try await self.player?.toggleTwoWayTalk(isOn: isOn)
       self.isTwoWayTalkOn = isOn
+    }
+  }
+
+  /// Plays a preset quick response message on the doorbell speaker.
+  ///
+  /// - Parameter phraseType: The preset phrase identifier from `availablePhrases` to play.
+  func playPresetMessage(phraseType: String) {
+    Task { [weak self] in
+      guard let self, let presetMessageTrait = self.presetMessageTrait else { return }
+      do {
+        // The spoken language comes from the doorbell's `LocalizationConfigurationTrait`.
+        try await presetMessageTrait.playPresetMessage(phraseType: phraseType)
+      } catch {
+        Logger().error("Failed to play preset message: \(error)")
+      }
     }
   }
 

@@ -95,3 +95,22 @@ public class HomeBriefsViewModel {
     }
   }
 }
+
+extension HomeBrief {
+  /// Returns the brief text that matches the given locale.
+  ///
+  /// - Parameter locale: The locale to match against `localizedBodies`.
+  /// - Returns: The matching localized text, or `body` when no locale matches.
+  func localizedBody(for locale: Locale?) -> String {
+    // Compare languages rather than `Locale ==`, which also compares user preferences.
+    if let locale,
+      let match = self.localizedBodies.first(where: {
+        $0.locale.language.isEquivalent(to: locale.language) && !$0.text.isEmpty
+      })
+    {
+      return match.text
+    }
+    // `localizedBodies` can be empty, so fall back to the deprecated `body`.
+    return self.body
+  }
+}
